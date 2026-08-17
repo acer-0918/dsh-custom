@@ -42,7 +42,8 @@ export function apply(ctx: ClientContext): void {
     'conversation.chat.turnTail',
     () => ctx.slots.register({
       name: 'conversation.chat.turnTail',
-      select: selectProducedFiles,
+      id: 'produced-files',
+      order: 0,
       locale: NS,
       inject: () => ({
         isLoopback: connection.isLoopback,

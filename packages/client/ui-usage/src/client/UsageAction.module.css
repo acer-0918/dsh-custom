@@ -1,0 +1,208 @@
+/* Sidebar-foot usage action: the trigger mirrors the Settings trigger geometry
+   exactly (16px icon, 34px compact row / 36px rail circle, -4px bleed + 10px
+   left padding = 6px effective icon indent) so the two controls align; the
+   panel is a dropdown card that opens upward, above the foot. */
+
+.root {
+  position: relative;
+  flex: none;
+  width: 100%;
+}
+
+.rootRail {
+  width: 36px;
+  align-self: center;
+}
+
+/* Trigger row: match the Settings trigger's exact geometry. */
+.trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% + 8px);
+  height: 34px;
+  margin: 0 -4px;
+  padding: 6px 2px 6px 10px;
+  box-sizing: border-box;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  cursor: pointer;
+  overflow: hidden;
+  color: var(--dsw-alias-label-primary);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.trigger:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.triggerRail {
+  justify-content: center;
+  gap: 0;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.triggerLabel {
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* Dropdown panel: opens upward above the foot, spanning the sidebar content
+   width, floating over the workspace region (never clipped by the AppFrame). */
+.panel {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-base);
+  box-shadow: var(--dsw-shadow-lv2);
+  z-index: 40;
+}
+
+/* In the 36px rail the wrapper is too narrow to span, so the panel keeps its
+   fixed width anchored to the rail's left. */
+.rootRail .panel {
+  right: auto;
+  width: 280px;
+}
+
+/* Top: user identity row. */
+.userRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+}
+
+.avatar {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--dsw-alias-brand-primary);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.userName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--dsw-alias-label-primary);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 22px;
+}
+
+/* Middle: remaining-usage summary. */
+.usage {
+  padding: 0 16px 12px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+}
+
+.usageHeader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 0;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.usageTitle {
+  flex: 1;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.usageChevron {
+  flex: none;
+}
+
+.metrics {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--dsw-static-neutral-bluish-50);
+}
+
+.metrics .metric:first-child {
+  margin-right: auto;
+}
+
+.metric {
+  color: var(--dsw-alias-label-primary);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.balanceRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 12px;
+}
+
+.balanceRow .metric {
+  font-size: 14px;
+}
+
+.metricValue {
+  color: var(--dsw-alias-label-primary);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Bottom: external link list. */
+.links {
+  display: flex;
+  flex-direction: column;
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px;
+  color: var(--dsw-alias-label-primary);
+  font-size: 14px;
+  line-height: 22px;
+  text-decoration: none;
+}
+
+.link:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.link b {
+  font-weight: 700;
+}
+
+.link svg {
+  flex: none;
+  color: var(--dsw-alias-label-tertiary);
+}

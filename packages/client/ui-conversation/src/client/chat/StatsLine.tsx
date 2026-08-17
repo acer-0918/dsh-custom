@@ -5,7 +5,7 @@
 import { Fragment, memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { ConversationSnapshot, UseProjection } from '@deepseek-ai/dsh-client-runtime/client'
-import type { SnapshotSelectorHook } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsRenderSlots, SnapshotSelectorHook } from '@deepseek-ai/dsh-client-ui-slots'
 // Type-only: merges the sessionStats key into SessionProjectionMap for useProjection.
 import type {} from '@deepseek-ai/dsh-session-stats/client'
 import type { ContextPressureProjection, TokenUsageProjection } from '@deepseek-ai/dsh-token-meter/client'
@@ -153,14 +153,14 @@ export function contextOccupancy(
 }
 
 /** Props: the conversation-snapshot selector plus the projection read seat. */
-export interface StatsLineProps {
+export interface StatsLineProps extends PropsRenderSlots<'conversation.composer.stats'> {
   useSession: SnapshotSelectorHook<ConversationSnapshot>
   useProjection: UseProjection
   /** The owning dock's locale seat. */
   t: ComposerBarProps['t']
 }
 
-export const StatsLine = memo(function StatsLine({ useSession, useProjection, t }: StatsLineProps) {
+export const StatsLine = memo(function StatsLine({ useSession, useProjection, renderSlot, t }: StatsLineProps) {
   const settledNodes = useSession(s => s.chat.legacy.nodes)
   const usage = useProjection('tokenUsage')
   // Every figure rides the durable sessionStats projection, so paging and
@@ -177,16 +177,6 @@ export const StatsLine = memo(function StatsLine({ useSession, useProjection, t 
     if (stats.llmMs > 0) durations.push(t('stats.llm', { duration: formatDuration(stats.llmMs) }))
     if (stats.toolMs > 0) durations.push(t('stats.toolCall', { duration: formatDuration(stats.toolMs) }))
     if (durations.length > 0) groups.push(durations.join(' · '))
-    const speeds: string[] = []
-    if (stats.ttftSteps > 0) {
-      speeds.push(t('stats.ttftAverage', { duration: formatDuration(stats.ttftMs / stats.ttftSteps) }))
-    }
-    if (stats.decodeMs > 0) {
-      speeds.push(t('stats.tokensPerSecond', {
-        throughput: formatTokensPerSecond(stats.decodeTokens / (stats.decodeMs / 1_000)),
-      }))
-    }
-    if (speeds.length > 0) groups.push(speeds.join(' · '))
   }
   // Context occupancy deliberately lives on the composer's ContextMeter ring,
   // not here — one home per fact.
@@ -203,7 +193,15 @@ export const StatsLine = memo(function StatsLine({ useSession, useProjection, t 
       output: formatTokens(usage.outputTokens),
     }))
   }
-  const line = groups.join(' | ')
+  const speeds: string[] = []
+  if (stats.ttftSteps > 0) {
+    speeds.push(t('stats.ttftAverage', { duration: formatDuration(stats.ttftMs / stats.ttftSteps) }))
+  }
+  if (stats.decodeMs > 0) {
+    speeds.push(t('stats.tokensPerSecond', {
+      throughput: formatTokensPerSecond(stats.decodeTokens / (stats.decodeMs / 1_000)),
+    }))
+  }
   // The row elides with ellipsis when overlong; a delayed hover tooltip carries
   // the full line, enabled only while content is actually clipped.
   const rootRef = useRef<HTMLDivElement | null>(null)
@@ -213,19 +211,36 @@ export const StatsLine = memo(function StatsLine({ useSession, useProjection, t 
     if (el === null) return
     const measure = () => { setTruncated(el.scrollWidth > el.clientWidth) }
     measure()
-    if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(measure)
-    observer.observe(el)
-    return () => { observer.disconnect() }
-  }, [line])
+    const resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure)
+    resize?.observe(el)
+    const mutations = typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(measure)
+    mutations?.observe(el, { childList: true, characterData: true, subtree: true })
+    return () => {
+      resize?.disconnect()
+      mutations?.disconnect()
+    }
+  }, [])
   if (groups.length === 0) return null
+  const separator = <><span className={css.sep} aria-hidden>|</span>{' '}</>
   return (
-    <Tooltip label={line} side="top" delayMs={500} disabled={!truncated}>
+    <Tooltip
+      label={() => (rootRef.current?.textContent ?? '').replace(/\s*\|\s*/g, ' | ')}
+      side="top"
+      delayMs={500}
+      disabled={!truncated}
+    >
       <div ref={rootRef} className={css.root}>
         {groups.map((group, i) => (
           <Fragment key={group}>
             {i > 0 && <><span className={css.sep} aria-hidden>|</span>{' '}</>}
             <span>{group}</span>
+          </Fragment>
+        ))}
+        {renderSlot('conversation.composer.stats', { separator })}
+        {speeds.map(speed => (
+          <Fragment key={speed}>
+            {separator}
+            <span>{speed}</span>
           </Fragment>
         ))}
       </div>

@@ -188,7 +188,13 @@ describe('StatsLine', () => {
     source: { getSnapshot(): ConversationSnapshot; subscribe(fn: () => void): () => void },
     values: Record<string, unknown> = { tokenUsage: USAGE },
   ): StatsLineProps {
-    return { useSession: bindSnapshotSelector(source), useProjection: projections(values), t: tEn }
+    return {
+      useSession: bindSnapshotSelector(source),
+      useProjection: projections(values),
+      renderSlot: () => null,
+      SessionProvider: ({ children }) => children(SID),
+      t: tEn,
+    }
   }
 
   it('renders the grouped stats row and hides a brand-new empty session', () => {
@@ -229,14 +235,16 @@ describe('StatsLine', () => {
     expect(view.container.querySelector('[role="tooltip"]')).toBeNull()
   })
 
-  it('renders window latency and throughput beside the wall-time group', () => {
+  it('renders latency and throughput after the other statistics', () => {
     const timed: AssistantMessageNode = {
       ...assistant(1, 1, { outputTokens: 60 }),
       timing: { stepStartTime: 1_000, firstTokenTime: 1_800, completedTime: 4_800 },
     }
     const { source } = makeSource({ nodes: [timed] })
     const view = render(<StatsLine {...props(source)} />)
-    expect(view.container.textContent).toContain('LLM 3.8s| TTFT avg 0.8s · 20 tok/s')
+    expect(view.container.textContent).toBe(
+      '1 turns · 1 steps| LLM 3.8s| Cache hit 90%| Input 100 tok · Output 5 tok| TTFT avg 0.8s| 20 tok/s',
+    )
   })
 
   it('takes every stats label from the active locale', () => {
@@ -247,7 +255,7 @@ describe('StatsLine', () => {
     const { source } = makeSource({ nodes: [timed] })
     const view = render(<StatsLine {...props(source)} t={t} />)
     expect(view.container.textContent)
-      .toBe('1 轮 · 1 步| LLM 3.8s| 首 token 平均 0.8s · 20 tok/s| 缓存命中 90%| 输入 100 tok · 输出 5 tok')
+      .toBe('1 轮 · 1 步| LLM 3.8s| 缓存命中 90%| 输入 100 tok · 输出 5 tok| 首 token 平均 0.8s| 20 tok/s')
   })
 
   it('renders without ResizeObserver support', () => {
@@ -337,10 +345,10 @@ describe('StatsLine', () => {
       .toBe('7 turns · 44 steps| Cache hit 90%| Input 100 tok · Output 5 tok')
   })
 
-  it('renders whole-log wall times and speeds from the projection, not the loaded window', () => {
-    // The 加载更早 hazard beyond counts: LLM/tool durations and the TTFT and
-    // throughput figures must not grow per loaded page either. An untimed
-    // 1-node window renders the projection's whole-log figures verbatim.
+  it('renders whole-log wall times from the projection, not the loaded window', () => {
+    // The 加载更早 hazard beyond counts: LLM/tool durations must not grow per
+    // loaded page either. An untimed 1-node window renders the projection's
+    // whole-log figures verbatim.
     const { source } = makeSource({ nodes: [assistant(1, 1)] })
     const view = render(<StatsLine {...props(source, {
       tokenUsage: USAGE,
@@ -350,7 +358,7 @@ describe('StatsLine', () => {
       }),
     })} />)
     expect(view.container.textContent).toBe(
-      '200 turns · 200 steps| LLM 1m40s · Tool call 1m2s| TTFT avg 0.8s · 20 tok/s| Cache hit 90%| Input 100 tok · Output 5 tok',
+      '200 turns · 200 steps| LLM 1m40s · Tool call 1m2s| Cache hit 90%| Input 100 tok · Output 5 tok| TTFT avg 0.8s| 20 tok/s',
     )
   })
 

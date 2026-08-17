@@ -5,7 +5,7 @@ import type {
 import { isAppendSurfaceEvent, toAssistantBlocks } from '@deepseek-ai/dsh-client-runtime/client'
 import type {} from '@deepseek-ai/dsh-llm-retry/types'
 import type {
-  AssistantChatData, FinalAssistantChatData, TurnTailChatData,
+  AssistantChatData, FinalAssistantChatData, TurnTailChatData, TurnTokenUsage,
 } from '../contract/chat-nodes.ts'
 import { deriveTurnMetrics } from '../chat/turn-metrics.ts'
 import { CHAT_SYNTHETIC_SEQ_OFFSETS, chatNode } from './common.ts'
@@ -124,6 +124,7 @@ function tailData(context: ConversationNodeContext<TurnTailState>): TurnTailChat
     .sort((left, right) => left.finalNode.seq - right.finalNode.seq)
   const closing = finalized.findLast(hasText) ?? null
   let latestTranscriptSeq = finalized.at(-1)?.finalNode.seq
+  const tokenUsage: TurnTokenUsage[] = []
   for (const match of context.matches) {
     const event = match.event
     const candidate = event.type === 'tool/call'
@@ -135,6 +136,16 @@ function tailData(context: ConversationNodeContext<TurnTailState>): TurnTailChat
     if (candidate !== undefined && (latestTranscriptSeq === undefined || candidate > latestTranscriptSeq)) {
       latestTranscriptSeq = candidate
     }
+    if (event.type === 'assistant/message' && event.data.usage !== undefined) {
+      tokenUsage.push({
+        model: event.data.message.source.model,
+        time: event.time,
+        inputTokens: event.data.usage.inputTokens,
+        outputTokens: event.data.usage.outputTokens,
+        cacheReadTokens: event.data.usage.cacheReadTokens ?? 0,
+        cacheWriteTokens: event.data.usage.cacheWriteTokens ?? 0,
+      })
+    }
   }
   const metrics = deriveTurnMetrics(finalized.map(candidate => candidate.finalNode)).get(end.event.data.turn)
   return {
@@ -143,6 +154,7 @@ function tailData(context: ConversationNodeContext<TurnTailState>): TurnTailChat
     time: end.event.time,
     closing,
     branchUnavailable: closing === null || latestTranscriptSeq !== closing.finalNode.seq,
+    tokenUsage,
     ...metrics?.ttftMs === undefined ? {} : { ttftMs: metrics.ttftMs },
     ...metrics?.tokensPerSecond === undefined ? {} : { tokensPerSecond: metrics.tokensPerSecond },
   }

@@ -93,12 +93,12 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
      */
     'conversation.chat.commandview': { kind: 'keyed'; scope: 'session'; owner: CommandRowOwnerProps }
     /**
-     * The completed Turn Node's extension chain, rendered before that Node's
-     * IconActions. Entries derive a match from the engine-owned Turn and
-     * closing seq before mounting, so presentation components never mount
-     * only to return null; an all-declined chain renders nothing.
+     * The completed Turn Node's additive tail, rendered before that Node's
+     * IconActions. Entries read the engine-owned Turn and closing seq from the
+     * owner and render nothing when their own derivation finds nothing, so
+     * several features (produced files, token cost) stack without each other.
      */
-    'conversation.chat.turnTail': { kind: 'chain'; scope: 'session'; owner: TurnTailOwnerProps }
+    'conversation.chat.turnTail': { kind: 'list'; scope: 'session'; owner: TurnTailOwnerProps }
     /**
      * Action strip attached to one finalized assistant message, rendered
      * inside that message's IconActions row. The chat entry owns the render
@@ -168,6 +168,13 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
      * above the card belongs in `conversation.input.dock`.
      */
     'conversation.composer.dock': { kind: 'list'; scope: 'session'; owner: InputZone }
+    /**
+     * Inline groups inside the shipped composer statistics row. Entries render
+     * after counts, durations, cache share, and tokens but before TTFT and
+     * throughput. The owner supplies the row separator so contributors do not
+     * depend on ui-conversation CSS.
+     */
+    'conversation.composer.stats': { kind: 'list'; scope: 'session'; owner: ComposerStatsItemOwnerProps }
     /**
      * The left end of the tool row INSIDE the composer card, after the
      * resident chrome (access mode, plan, attach) — the seat for a small
@@ -274,6 +281,12 @@ export interface ConversationHeaderActionOwnerProps {}
 export interface InputZone {
   readonly session: ConversationSnapshot
   readonly input: InputState
+}
+
+/** Owner currency for one inline composer statistics contribution. */
+export interface ComposerStatsItemOwnerProps {
+  /** Separator matching the statistics row's built-in groups. */
+  readonly separator: ReactNode
 }
 
 /**

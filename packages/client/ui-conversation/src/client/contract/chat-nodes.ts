@@ -50,6 +50,22 @@ export interface RetryChatData {
   readonly current: ModelRetryNode
 }
 
+/** One finalized step's model, billing time, and disjoint provider token buckets. */
+export interface TurnTokenUsage {
+  /** Model id that produced this step. */
+  readonly model: string
+  /** Final assistant event time used to select the applicable price tier. */
+  readonly time: number
+  /** Uncached (cache-miss) input tokens billed at the input rate. */
+  readonly inputTokens: number
+  /** Completion tokens billed at the output rate; reasoning is already included. */
+  readonly outputTokens: number
+  /** Cache-hit input tokens billed at the discounted cache-hit rate. */
+  readonly cacheReadTokens: number
+  /** Cache-write input tokens; DeepSeek reports none, so this stays 0. */
+  readonly cacheWriteTokens: number
+}
+
 /** Turn-local footer row that owns actions and optional feature contributions. */
 export interface TurnTailChatData {
   readonly turn: number
@@ -59,6 +75,8 @@ export interface TurnTailChatData {
   readonly closing: FinalAssistantChatData | null
   /** Whether non-rendered later evidence makes the closing seq non-tail. */
   readonly branchUnavailable: boolean
+  /** Finalized step usage samples retained separately across model switches. */
+  readonly tokenUsage: readonly TurnTokenUsage[]
   readonly ttftMs?: number
   readonly tokensPerSecond?: number
 }

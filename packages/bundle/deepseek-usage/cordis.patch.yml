@@ -1,0 +1,10 @@
+# Optional DeepSeek account-usage surfaces for the Web profile.
+- insert:
+    - id: usage-balance
+      name: '@deepseek-ai/dsh-host-usage-balance'
+
+    - id: ui-token-cost
+      name: '@deepseek-ai/dsh-client-ui-token-cost'
+
+    - id: ui-usage
+      name: '@deepseek-ai/dsh-client-ui-usage'

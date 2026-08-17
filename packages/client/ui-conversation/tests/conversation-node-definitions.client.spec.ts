@@ -94,12 +94,12 @@ function textMessage(id: string, text: string) {
   }
 }
 
-function assistantMessage(id: string, text: string) {
+function assistantMessage(id: string, text: string, model = 'fake') {
   return {
     id,
     role: 'assistant',
     content: [{ type: 'text', text }],
-    source: { kind: 'model', provider: 'fake', model: 'fake' },
+    source: { kind: 'model', provider: 'fake', model },
   }
 }
 
@@ -437,6 +437,49 @@ describe('built-in conversation node Definitions', () => {
     const tail = node(snapshot(value), 'turn-tail')?.data as TurnTailChatData
     expect(tail.closing?.finalNode.seq).toBe(3)
     expect(tail.branchUnavailable).toBe(true)
+  })
+
+  it('keeps each finalized step usage with its model and billing time', () => {
+    const value = assembler([
+      at(1, 'turn/start', { turn: 1 }),
+      at(2, 'step/start', { turn: 1, step: 1 }),
+      at(3, 'assistant/message', {
+        turn: 1,
+        step: 1,
+        message: assistantMessage('first-step', 'first answer', 'deepseek-v4-flash'),
+        usage: { inputTokens: 100, outputTokens: 20, cacheReadTokens: 5 },
+      }, { surfaceOp: 'append' }),
+      at(4, 'step/end', { turn: 1, step: 1 }),
+      at(5, 'step/start', { turn: 1, step: 2 }),
+      at(6, 'assistant/message', {
+        turn: 1,
+        step: 2,
+        message: assistantMessage('second-step', 'second answer', 'deepseek-v4-pro'),
+        usage: { inputTokens: 200, outputTokens: 80, cacheReadTokens: 15 },
+      }, { surfaceOp: 'append' }),
+      at(7, 'step/end', { turn: 1, step: 2 }),
+      at(8, 'turn/end', { turn: 1, reason: { kind: 'completed' } }),
+    ])
+
+    const tail = node(snapshot(value), 'turn-tail')?.data as TurnTailChatData
+    expect(tail.tokenUsage).toEqual([
+      {
+        model: 'deepseek-v4-flash',
+        time: 1_700_000_000_003,
+        inputTokens: 100,
+        outputTokens: 20,
+        cacheReadTokens: 5,
+        cacheWriteTokens: 0,
+      },
+      {
+        model: 'deepseek-v4-pro',
+        time: 1_700_000_000_006,
+        inputTokens: 200,
+        outputTokens: 80,
+        cacheReadTokens: 15,
+        cacheWriteTokens: 0,
+      },
+    ])
   })
 
   it('replays inbox predecessors after prepend and reclassifies the dependent message as steering', () => {
