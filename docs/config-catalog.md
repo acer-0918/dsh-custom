@@ -585,6 +585,24 @@ export interface Config {
 
 Source: [`packages/e2b/e2b/src/index.ts:43`](../packages/e2b/e2b/src/index.ts)
 
+<a id="deepseek-aidsh-first-turn-anchor"></a>
+
+## `@deepseek-ai/dsh-first-turn-anchor`
+
+Requires: `systemPrompt` · `tools`
+
+```ts config-catalog
+/** Plugin config for the exact first-request prompt and tool subset. */
+export interface Config {
+  /** Exact first-request system-prompt template. */
+  prompt: string
+  /** Tool names presented and executable until the first model step completes. */
+  tools: string[]
+}
+```
+
+Source: [`packages/preset/first-turn-anchor/src/index.ts:25`](../packages/preset/first-turn-anchor/src/index.ts)
+
 <a id="deepseek-aidsh-fs-local"></a>
 
 ## `@deepseek-ai/dsh-fs-local`

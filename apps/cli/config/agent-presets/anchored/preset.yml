@@ -1,0 +1,3 @@
+name: 锚定模式
+description: 首轮使用短提示词与 Shell、读取工具，随后恢复标准模式的全部能力。
+order: 1.5

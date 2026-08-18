@@ -42,7 +42,7 @@ const MINIMAL_BASH_DESCRIPTION = `Run commands in a bash shell
 /**
  * Boot the shipped Web composition, minus the rows that would bind a port,
  * touch the network, or write outside the test. Everything that decides an
- * agent's capabilities is the real thing, including both shipped presets.
+ * agent's capabilities is the real thing, including every shipped preset.
  */
 async function bootWeb(
   settingsFile: string,
@@ -194,12 +194,22 @@ describe('the shipped Web composition', () => {
     }
   })
 
-  it('supplies both shipped presets, and only those, from the system root', async () => {
+  it('supplies every shipped preset, and only those, from the system root', async () => {
     const listed = await ctx.agentPresets.list()
 
-    expect(listed.map(preset => preset.id).sort()).toEqual(['code', 'cordis', 'minimal', 'standard'])
+    expect(listed.map(preset => preset.id).sort()).toEqual(['anchored', 'code', 'cordis', 'minimal', 'standard'])
     expect(listed.every(preset => preset.trust === 'system')).toBe(true)
     expect(ctx.agentPresets.defaultId).toBe('standard')
+  })
+
+  it('keeps the anchored composition synchronized with Standard before its policy row', async () => {
+    const standard = await readFile(join(CONFIG_DIR, 'agent-presets', 'standard', 'agent.cordis.yml'), 'utf8')
+    const anchored = await readFile(join(CONFIG_DIR, 'agent-presets', 'anchored', 'agent.cordis.yml'), 'utf8')
+    const marker = '# ── first-turn anchor'
+    const markerAt = anchored.indexOf(marker)
+
+    expect(markerAt).toBeGreaterThan(0)
+    expect(anchored.slice(0, markerAt)).toBe(`${standard}\n`)
   })
 
   it('composes the full agent from `standard`', async () => {
@@ -219,6 +229,30 @@ describe('the shipped Web composition', () => {
         'subagent', 'subagent_fork', 'todo_write', 'update_goal', 'web_search',
         'workflow', 'write',
       ])
+    } finally {
+      await handle.dispose()
+    }
+  })
+
+  it('anchors the first request and restores Standard after its first completed step', async () => {
+    const handle = await ctx.agents.create({
+      sessionId: SessionId('preset-anchored'),
+      setup: agentCtx => ctx.agentPresets.mount(agentCtx, 'anchored').then(() => undefined),
+    })
+    try {
+      const first = await ctx.systemPrompt.assemble({ scope: handle.agent, agent: handle.agent })
+      expect(first.sections).toEqual([{ name: 'anchor:first-turn', text: MINIMAL_PROMPT }])
+      expect(first.contexts).toEqual([])
+      expect(first.tools.map(tool => tool.name)).toEqual(process.platform === 'win32'
+        ? ['pwsh', 'read']
+        : ['bash', 'read'])
+
+      handle.agent.session.append('turn/start', { turn: 1 })
+      handle.agent.session.append('step/start', { turn: 1, step: 1 })
+      handle.agent.session.append('step/end', { turn: 1, step: 1 })
+      const promoted = await ctx.systemPrompt.assemble({ scope: handle.agent, agent: handle.agent })
+      expect(promoted.sections).not.toEqual(first.sections)
+      expect(promoted.tools.length).toBeGreaterThan(10)
     } finally {
       await handle.dispose()
     }
