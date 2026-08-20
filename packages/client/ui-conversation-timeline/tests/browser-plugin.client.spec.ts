@@ -57,13 +57,13 @@ describe('ui-conversation-timeline browser half', () => {
   it('registers both dictionaries under its own namespace and releases them with the fiber', async () => {
     const { ctx, fiber } = await bench()
     const translate = ctx.locale.bind(NS)
-    expect(translate('rail.aria')).toBe(zh['rail.aria'])
-    ctx.locale.setLocale('en')
     expect(translate('rail.aria')).toBe(en['rail.aria'])
+    ctx.locale.setLocale('zh')
+    expect(translate('rail.aria')).toBe(zh['rail.aria'])
 
     // Withdrawn dictionaries leave the key unresolved rather than translated.
     await fiber.dispose()
-    expect(translate('rail.aria')).not.toBe(en['rail.aria'])
+    expect(translate('rail.aria')).not.toBe(zh['rail.aria'])
   })
 
   it('keeps the English dictionary key-identical to the Chinese source of truth', () => {

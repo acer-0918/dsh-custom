@@ -61,13 +61,13 @@ describe('ui-usage browser half', () => {
   it('registers both dictionaries under its own namespace and releases them with the fiber', async () => {
     const { ctx, fiber } = await bench()
     const translate = ctx.locale.bind(NS)
-    expect(translate('action.label')).toBe(zh['action.label'])
-    ctx.locale.setLocale('en')
     expect(translate('action.label')).toBe(en['action.label'])
+    ctx.locale.setLocale('zh')
+    expect(translate('action.label')).toBe(zh['action.label'])
 
     // Withdrawn dictionaries leave the key unresolved rather than translated.
     await fiber.dispose()
-    expect(translate('action.label')).not.toBe(en['action.label'])
+    expect(translate('action.label')).not.toBe(zh['action.label'])
   })
 
   it('keeps the English dictionary key-identical to the Chinese source of truth', () => {
