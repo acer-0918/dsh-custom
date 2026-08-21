@@ -660,12 +660,12 @@ Requires: `systemPrompt` · `tools`
 export interface Config {
   /** Exact first-request system-prompt template. */
   prompt: string
-  /** Tool names presented and executable until the first model step completes. */
+  /** Tool names presented and executable until the first model request succeeds. */
   tools: string[]
 }
 ```
 
-Source: [`packages/preset/first-turn-anchor/src/index.ts:25`](../packages/preset/first-turn-anchor/src/index.ts)
+Source: [`packages/preset/first-turn-anchor/src/index.ts:27`](../packages/preset/first-turn-anchor/src/index.ts)
 
 <a id="deepseek-aidsh-fs-local"></a>
 

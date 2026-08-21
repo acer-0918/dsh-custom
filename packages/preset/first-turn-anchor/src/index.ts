@@ -2,9 +2,11 @@
  * First-request anchor policy for an agent-preset composition.
  *
  * The policy replaces one fresh session's first model request with a short
- * prompt and a configured tool subset. The first completed model step is the
- * durable promotion marker; later requests delegate to the composition the
- * preset would otherwise expose.
+ * prompt and a configured tool subset. The first successful assistant message
+ * and its matching step completion are the durable promotion marker; later
+ * requests delegate to the composition the preset would otherwise expose.
+ * This is an opt-in technical experiment and makes no empirical claim about
+ * cache hit rate or model quality.
  * @module @deepseek-ai/dsh-first-turn-anchor
  */
 
@@ -25,7 +27,7 @@ export const inject = ['systemPrompt', 'tools']
 export interface Config {
   /** Exact first-request system-prompt template. */
   prompt: string
-  /** Tool names presented and executable until the first model step completes. */
+  /** Tool names presented and executable until the first model request succeeds. */
   tools: string[]
 }
 
@@ -35,9 +37,16 @@ export const Config: z<Config> = z.object({
   tools: z.array(z.string()).required(),
 })
 
-/** Whether an agent has durably completed at least one model step. */
+/** Whether an agent has durably completed at least one successful model request. */
 function isPromoted(agent: Agent): boolean {
-  return agent.session.events.some(event => event.type === 'step/end')
+  const completedSteps = new Set(
+    agent.session.events
+      .filter(event => event.type === 'step/end')
+      .map(event => `${event.data.turn}:${event.data.step}`),
+  )
+  return agent.session.events.some(event => event.type === 'assistant/message'
+    && event.data.interrupted !== true
+    && completedSteps.has(`${event.data.turn}:${event.data.step}`))
 }
 
 /** Validate the deployment-authored anchor fields before registering effects. */
@@ -80,7 +89,10 @@ export function apply(ctx: Context, config: Config): void {
     }
     return {
       ...composed,
-      sections: [{ name: 'anchor:first-turn', text: config.prompt }],
+      sections: [
+        { name: 'anchor:first-request', text: config.prompt },
+        ...composed.sections.filter(section => section.name === 'plan:policy'),
+      ],
       contexts: [],
       tools: composed.tools.filter(tool => allowedTools.has(tool.name)),
     }
@@ -92,6 +104,6 @@ export function apply(ctx: Context, config: Config): void {
     // oxlint-disable-next-line typescript/no-non-null-assertion -- scoped ToolRuntime traversal supplies the owning Agent.
     const agent = execution.agent!
     if (isPromoted(agent) || allowedTools.has(execution.name)) return undefined
-    return `tool "${execution.name}" is unavailable until the first model step completes`
+    return `tool "${execution.name}" is unavailable until the first model request completes`
   })
 }

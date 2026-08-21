@@ -2,5 +2,5 @@
 # side as of the last confirmed-consistent state. Both languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/preset/first-turn-anchor/README.md
-README.md: 1f2cc226b120dee38c095e9cbf111c9d4f91893e
-README.zh.md: f24ff294968d000e3745fe7161c158904892255a
+README.md: 65153ab075193d1f5dbb1393ba78ec24d0e759d3
+README.zh.md: 5cc78cabed207a7b586804926bebe7aef411cd2d

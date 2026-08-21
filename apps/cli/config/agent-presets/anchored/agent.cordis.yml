@@ -253,7 +253,7 @@
 # ── first-turn anchor ───────────────────────────────────────────────────────
 
 # Keep this row last: it post-processes the complete Standard assembly for a
-# fresh session and delegates unchanged after the first model step completes.
+# fresh session and delegates unchanged after the first successful request completes.
 - id: first-turn-anchor
   name: '@deepseek-ai/dsh-first-turn-anchor'
   config:

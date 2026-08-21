@@ -1,6 +1,6 @@
 import { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
-import { CallId } from '@deepseek-ai/dsh-llm'
+import { CallId, createMessage } from '@deepseek-ai/dsh-llm'
 import { bindScopeParent, createScope, scopeOf, type Scope } from '@deepseek-ai/dsh-scope'
 import { Session, SessionId } from '@deepseek-ai/dsh-session'
 import SystemPrompt, { renderPrompt } from '@deepseek-ai/dsh-system-prompt'
@@ -29,9 +29,18 @@ function agent(id: string): Agent {
   return { id: sessionId, session: Session.create(sessionId) } as Agent
 }
 
-function completeStep(agent: Agent): void {
+function completeSuccessfulRequest(agent: Agent): void {
   agent.session.append('turn/start', { turn: 1 })
   agent.session.append('step/start', { turn: 1, step: 1 })
+  agent.session.append('assistant/message', {
+    turn: 1,
+    step: 1,
+    message: createMessage({
+      role: 'assistant',
+      content: [],
+      source: { kind: 'model', provider: 'deepseek-official', model: 'deepseek-v4-flash' },
+    }),
+  }, { surfaceOp: 'append', sourceEventSeqs: [] })
   agent.session.append('step/end', { turn: 1, step: 1 })
 }
 
@@ -57,6 +66,7 @@ async function harness(): Promise<{ ctx: Context; parent: object }> {
     inject: ['systemPrompt', 'tools'],
   }))
   scope.ctx.systemPrompt.context({ name: 'runtime', order: 1, text: 'Runtime context.' })
+  scope.ctx.systemPrompt.section({ name: 'plan:policy', order: 50, text: 'Plan before editing.' })
   scope.ctx.tools.register(tool('read'))
   scope.ctx.tools.register(tool('bash'))
   scope.ctx.tools.register(tool('web'))
@@ -80,18 +90,18 @@ const invalidConfigs: Array<[FirstTurnAnchor.Config, RegExp]> = [
 ]
 
 describe('first-turn anchor', () => {
-  it('anchors one session until its first completed step, then restores the composition', async () => {
+  it('anchors one session until its first successful request, then restores the composition', async () => {
     const { ctx, parent } = await harness()
     const current = agent('anchored-one')
     const first = await assemble(ctx, parent, current)
 
-    expect(renderPrompt(first)).toBe('You are a helpful software engineer assistant.')
+    expect(renderPrompt(first)).toBe('You are a helpful software engineer assistant.\n\nPlan before editing.')
     expect(first.contexts).toEqual([])
     expect(first.tools.map(tool => tool.name)).toEqual(['bash', 'read'])
-    expect(await execute(ctx, current, 'web')).toBe('Error: tool "web" is unavailable until the first model step completes')
+    expect(await execute(ctx, current, 'web')).toBe('Error: tool "web" is unavailable until the first model request completes')
     expect(await execute(ctx, current, 'read')).toBe('ran:read')
 
-    completeStep(current)
+    completeSuccessfulRequest(current)
     const promoted = await ctx.systemPrompt.assemble({ scope: current, agent: current })
     expect(renderPrompt(promoted)).toContain('Full persona.')
     expect(promoted.contexts).toEqual([{ name: 'runtime', text: 'Runtime context.' }])
@@ -105,15 +115,41 @@ describe('first-turn anchor', () => {
     const fresh = agent('fresh')
     bindScopeParent(promoted, parent)
     bindScopeParent(fresh, parent)
-    completeStep(promoted)
+    completeSuccessfulRequest(promoted)
 
     expect((await ctx.systemPrompt.assemble({ scope: promoted, agent: promoted })).tools.map(tool => tool.name))
       .toEqual(['bash', 'read', 'web'])
     expect((await ctx.systemPrompt.assemble({ scope: fresh, agent: fresh })).tools.map(tool => tool.name))
       .toEqual(['bash', 'read'])
-    expect(await execute(ctx, fresh, 'web')).toContain('unavailable until the first model step completes')
+    expect(await execute(ctx, fresh, 'web')).toContain('unavailable until the first model request completes')
     expect((await ctx.systemPrompt.assemble({ scope: parent })).tools.map(tool => tool.name))
       .toEqual(['bash', 'read', 'web'])
+  })
+
+  it('does not promote failed or interrupted requests', async () => {
+    const { ctx, parent } = await harness()
+    const current = agent('not-promoted')
+    current.session.append('turn/start', { turn: 1 })
+    current.session.append('step/start', { turn: 1, step: 1 })
+    current.session.append('assistant/message', {
+      turn: 1,
+      step: 1,
+      message: createMessage({
+        role: 'assistant',
+        content: [{ type: 'text', text: 'partial' }],
+        source: { kind: 'model', provider: 'deepseek-official', model: 'deepseek-v4-flash' },
+      }),
+      interrupted: true,
+    }, { surfaceOp: 'append', sourceEventSeqs: [] })
+    current.session.append('step/end', { turn: 1, step: 1 })
+
+    expect((await assemble(ctx, parent, current)).tools.map(tool => tool.name)).toEqual(['bash', 'read'])
+
+    const failed = agent('failed')
+    failed.session.append('turn/start', { turn: 1 })
+    failed.session.append('step/start', { turn: 1, step: 1 })
+    failed.session.append('step/end', { turn: 1, step: 1 })
+    expect((await assemble(ctx, parent, failed)).tools.map(tool => tool.name)).toEqual(['bash', 'read'])
   })
 
   it('fails loud for a missing configured tool and an unscoped mount', async () => {

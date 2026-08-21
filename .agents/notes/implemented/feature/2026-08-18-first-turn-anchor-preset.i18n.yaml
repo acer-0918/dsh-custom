@@ -2,5 +2,5 @@
 # side as of the last confirmed-consistent state. Both languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write .agents/notes/implemented/feature/2026-08-18-first-turn-anchor-preset.md
-2026-08-18-first-turn-anchor-preset.md: d4e4544cf8cfffade5bf07fd8e24bb7a569389a4
-2026-08-18-first-turn-anchor-preset.zh.md: fda52e446b5c31239240f1a5b0378268ca9a4d75
+2026-08-18-first-turn-anchor-preset.md: 57a6914abd78317299b8c811597661a3b00f5bea
+2026-08-18-first-turn-anchor-preset.zh.md: 95a8fd7e6f0ddfbe1357c2e43f90639b4f854565
