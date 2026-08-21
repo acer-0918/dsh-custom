@@ -48,7 +48,7 @@ function lastText(blocks: readonly unknown[] | undefined): string {
   return out
 }
 
-/** One bar per user turn: input from the user node, output from the assistant step. */
+/** One bar per loaded user turn: input from the user node, output from the assistant step. */
 function buildExchanges(chat: ChatSnapshot): Exchange[] {
   const exchanges: Exchange[] = []
   if (typeof chat.nodes.get !== 'function') return exchanges
@@ -98,7 +98,7 @@ function scrollToKey(key: string): void {
 }
 
 /**
- * Session-header entry point for the conversation timeline rail. Renders
+ * Session-header entry point for the loaded conversation timeline rail. Renders
  * nothing until the session has a user turn, so a blank conversation never
  * grows the rail. Each bar hovers a card holding the bolded user prompt and
  * the markdown-rendered final output; clicking scrolls to that turn.

@@ -10,9 +10,9 @@ Long Web conversations lack a compact way to inspect earlier user turns and jump
 
 ## Decision
 
-Add `@deepseek-ai/dsh-client-ui-conversation-timeline` as the feature owner. Its client contribution registers into the session-scoped `conversation.session.header.utilities` list and renders a fixed rail at the right viewport edge. The rail has one keyboard-focusable button per user turn; hover or focus reveals the user prompt and the final text output, and activation scrolls the corresponding stable chat anchor to the center of the conversation scrollport.
+Add `@deepseek-ai/dsh-client-ui-conversation-timeline` as the feature owner. Its client contribution registers into the session-scoped `conversation.session.header.utilities` list and renders an absolutely positioned rail at the conversation column's right edge. The header is the positioned containing block and the layout's center column clips overflow, so opening or resizing the details column cannot place the rail over that panel. The rail has one keyboard-focusable button per loaded user turn; hover or focus reveals the user prompt and the final text output, and activation scrolls the corresponding stable chat anchor to the top of the conversation scrollport.
 
-The plugin derives entries entirely from the existing `chat` snapshot. A user node opens an entry, the last text block in that turn's assistant-step nodes supplies its output preview, and turns without a user node do not create bars. The preview uses the shared sanitized GFM `MarkdownText` renderer. The plugin issues no RPC and stores only transient hover/focus presentation state.
+The plugin derives entries entirely from the existing paged `chat` snapshot. A user node opens an entry, the last text block in that turn's assistant-step nodes supplies its output preview, and turns without a user node do not create bars. The rail therefore represents the loaded window; loading older chat entries extends it. The preview uses the shared sanitized GFM `MarkdownText` renderer. The plugin issues no RPC and stores only transient hover/focus presentation state.
 
 The rail renders only when at least one user turn exists. Labels and accessible names come from the plugin's locale namespace, and all styling uses existing design tokens. Removing the plugin's cordis.yml row removes the rail without changing ui-conversation.
 
@@ -34,8 +34,8 @@ The client runtime already reconstructs the required user and assistant nodes fr
 
 - Long conversations gain direct pointer and keyboard activation for each user turn.
 - Hover and focus expose a bounded prompt/response preview without changing transcript state.
-- The fixed viewport-edge rail can overlap the open details panel, long previews are clipped, and arrow-key traversal between bars is not implemented.
+- The rail covers only loaded chat entries; long previews are clipped, and arrow-key traversal between bars is not implemented.
 
 ## Testing
 
-Component tests cover entry derivation, markdown preview, empty-session omission, accessible buttons, and scroll-to-anchor behavior. Registration tests cover the Header utilities contribution and teardown. A real-server GIF demonstrating hover/focus previews, first/last turn jumps, and the known details-panel overlap remains required before a pull request is proposed.
+Component tests cover entry derivation, markdown preview, empty-session omission, accessible buttons, and scroll-to-anchor behavior. Registration tests cover the Header utilities contribution and teardown. A real-server GIF demonstrating hover/focus previews and first/last loaded-turn jumps remains required before a pull request is proposed.

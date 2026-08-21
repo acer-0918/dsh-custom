@@ -2,5 +2,5 @@
 # side as of the last confirmed-consistent state. Both languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write .agents/notes/implemented/feature/2026-08-14-web-conversation-timeline.md
-2026-08-14-web-conversation-timeline.md: 060f042dd6a74690ff70b56d59696f0d78f64e20
-2026-08-14-web-conversation-timeline.zh.md: 1015c3af947220e738fd39230d49976c5f6c2f30
+2026-08-14-web-conversation-timeline.md: cf37ffb364cc8370fef59bc53076032425740042
+2026-08-14-web-conversation-timeline.zh.md: 6540f11b9c581f3895655520cefb1b22c8e62858

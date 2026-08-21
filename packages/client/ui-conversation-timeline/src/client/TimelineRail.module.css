@@ -1,13 +1,13 @@
 .rail {
-  position: fixed;
+  position: absolute;
   right: 14px;
-  top: 50%;
+  top: 50vh;
   transform: translateY(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  z-index: 30;
+  z-index: 6;
   padding: 8px 2px;
 }
 
