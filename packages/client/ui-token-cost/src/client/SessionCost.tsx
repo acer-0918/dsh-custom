@@ -22,18 +22,20 @@ function toCostInput(buckets: DeepSeekCostBuckets): TokenCostInput {
  * Price every model and tier in one durable session total. Any billed model
  * without a price makes the total unavailable instead of returning a partial
  * value.
- * @param byModel - usage separated by model and DeepSeek price tier.
+ * @param byProvider - usage separated by provider, model, and DeepSeek price tier.
  * @returns total CNY, null for an unpriced billed model, or zero before usage.
  */
-export function totalCostCny(byModel: DeepSeekCostUsageProjection): number | null {
+export function totalCostCny(byProvider: DeepSeekCostUsageProjection): number | null {
   let total = 0
-  for (const [model, tierUsage] of Object.entries(byModel)) {
-    const cost = tieredCostCny({
-      offPeak: toCostInput(tierUsage.offPeak),
-      peak: toCostInput(tierUsage.peak),
-    }, model)
-    if (cost === null) return null
-    total += cost
+  for (const [provider, byModel] of Object.entries(byProvider)) {
+    for (const [model, tierUsage] of Object.entries(byModel)) {
+      const cost = tieredCostCny({
+        offPeak: toCostInput(tierUsage.offPeak),
+        peak: toCostInput(tierUsage.peak),
+      }, provider, model)
+      if (cost === null) return null
+      total += cost
+    }
   }
   return total
 }

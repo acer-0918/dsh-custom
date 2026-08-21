@@ -19,19 +19,22 @@ export interface DeepSeekTierUsage {
   readonly peak: DeepSeekCostBuckets
 }
 
-/** Durable billed usage keyed by model and price tier. */
-export type DeepSeekCostUsageProjection = Readonly<Record<string, DeepSeekTierUsage>>
+/** Durable billed usage keyed first by provider, then by model and price tier. */
+export type DeepSeekCostUsageProjection = Readonly<
+  Record<string, Readonly<Record<string, DeepSeekTierUsage>>>
+>
 
 interface ModelUsageSample {
   turn: number
   step: number
+  provider: string
   model: string
   tier: PriceTier
   buckets: DeepSeekCostBuckets
 }
 
 interface DeepSeekCostUsageState {
-  byModel: Record<string, DeepSeekTierUsage>
+  byProvider: Record<string, Record<string, DeepSeekTierUsage>>
   last: ModelUsageSample | null
 }
 
@@ -42,10 +45,22 @@ const bucketsSchema = z.object({
   cacheWriteTokens: z.number().int().nonnegative(),
 }).strict()
 
-const projectionSchema = z.record(z.string(), z.object({
+const projectionSchema = z.record(z.string(), z.record(z.string(), z.object({
   offPeak: bucketsSchema,
   peak: bucketsSchema,
-}).strict())
+}).strict()))
+
+const projectionStateSchema = z.object({
+  byProvider: projectionSchema,
+  last: z.object({
+    turn: z.number().int().nonnegative(),
+    step: z.number().int().nonnegative(),
+    provider: z.string(),
+    model: z.string(),
+    tier: z.enum(['offPeak', 'peak']),
+    buckets: bucketsSchema,
+  }).strict().nullable(),
+}).strict()
 
 const zeroBuckets = (): DeepSeekCostBuckets => ({
   uncachedInputTokens: 0,
@@ -96,15 +111,14 @@ const isEmptyTierUsage = (usage: DeepSeekTierUsage): boolean =>
  * Finalized provider usage keyed by model and the price tier at message time.
  * Usage chunks are excluded because they do not carry a model id.
  */
-export const deepSeekCostUsageProjectionDefinition:
-ProjectionDefinition<'deepseekCostUsage', DeepSeekCostUsageState> = {
+export const deepSeekCostUsageProjectionDefinition = {
   key: 'deepseekCostUsage',
-  schema: projectionSchema,
-  init: () => ({ byModel: {}, last: null }),
+  stateSchema: projectionStateSchema,
+  init: () => ({ byProvider: {}, last: null }),
   apply: (state, event) => {
     if (event.type !== 'assistant/message' || event.data.usage === undefined) return state
     const { turn, step, usage } = event.data
-    const model = event.data.message.source.model
+    const { provider, model } = event.data.message.source
     const tier = priceTier(event.time)
     const buckets = bucketsFrom(usage)
     const previous = state.last !== null
@@ -113,34 +127,52 @@ ProjectionDefinition<'deepseekCostUsage', DeepSeekCostUsageState> = {
       ? state.last
       : undefined
     if (previous !== undefined
+      && previous.provider === provider
       && previous.model === model
       && previous.tier === tier
       && bucketsEqual(previous.buckets, buckets)) return state
 
-    let byModel = { ...state.byModel }
+    let byProvider = Object.fromEntries(
+      Object.entries(state.byProvider).map(([providerId, byModel]) => [providerId, { ...byModel }]),
+    )
     if (previous !== undefined) {
-      const tierUsage = byModel[previous.model] ?? zeroTierUsage()
+      const previousModels = byProvider[previous.provider] ?? {}
+      const tierUsage = previousModels[previous.model] ?? zeroTierUsage()
       const reduced = subtractBuckets(tierUsage[previous.tier], previous.buckets)
       const next = { ...tierUsage, [previous.tier]: reduced }
       if (isEmptyTierUsage(next)) {
-        byModel = Object.fromEntries(
-          Object.entries(byModel).filter(([modelId]) => modelId !== previous.model),
+        const remainingModels = Object.fromEntries(
+          Object.entries(previousModels).filter(([modelId]) => modelId !== previous.model),
         )
+        byProvider = Object.keys(remainingModels).length === 0
+          ? Object.fromEntries(
+            Object.entries(byProvider).filter(([providerId]) => providerId !== previous.provider),
+          )
+          : { ...byProvider, [previous.provider]: remainingModels }
       } else {
-        byModel[previous.model] = next
+        previousModels[previous.model] = next
       }
     }
-    const tierUsage = byModel[model] ?? zeroTierUsage()
-    byModel[model] = { ...tierUsage, [tier]: addBuckets(tierUsage[tier], buckets) }
-    return { byModel, last: { turn, step, model, tier, buckets } }
+    const models = byProvider[provider] ?? {}
+    const tierUsage = models[model] ?? zeroTierUsage()
+    models[model] = { ...tierUsage, [tier]: addBuckets(tierUsage[tier], buckets) }
+    byProvider[provider] = models
+    return { byProvider, last: { turn, step, provider, model, tier, buckets } }
   },
-  view: state => state.byModel,
-  stateVersion: 1,
-}
+  wire: {
+    viewSchema: projectionSchema,
+    view: state => state.byProvider,
+  },
+  stateVersion: 2,
+} satisfies ProjectionDefinition<'deepseekCostUsage', DeepSeekCostUsageState>
 
 declare module '@deepseek-ai/dsh-session-projection/types' {
+  interface SessionProjectionStateMap {
+    deepseekCostUsage: DeepSeekCostUsageState
+  }
+
   interface SessionProjectionMap {
-    /** Finalized DeepSeek usage keyed by model and price tier. */
+    /** Finalized usage keyed by provider, model, and DeepSeek price tier. */
     deepseekCostUsage: DeepSeekCostUsageProjection
   }
 }

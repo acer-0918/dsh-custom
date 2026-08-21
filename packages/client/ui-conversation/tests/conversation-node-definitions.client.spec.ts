@@ -478,6 +478,7 @@ describe('built-in conversation node Definitions', () => {
     const tail = node(snapshot(value), 'turn-tail')?.data as TurnTailChatData
     expect(tail.tokenUsage).toEqual([
       {
+        provider: 'fake',
         model: 'deepseek-v4-flash',
         time: 1_700_000_000_003,
         inputTokens: 100,
@@ -486,6 +487,7 @@ describe('built-in conversation node Definitions', () => {
         cacheWriteTokens: 0,
       },
       {
+        provider: 'fake',
         model: 'deepseek-v4-pro',
         time: 1_700_000_000_006,
         inputTokens: 200,

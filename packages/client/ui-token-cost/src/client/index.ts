@@ -9,6 +9,7 @@ import type { DeepSeekPricing } from '../pricing.ts'
 import { priceTier } from '../pricing.ts'
 import { TurnCostRow } from './TurnCostRow.tsx'
 import { SessionCost } from './SessionCost.tsx'
+import { selectTurnCost } from './turn-cost.ts'
 import { en, NS, zh, type TokenCostKey } from './locales.ts'
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
@@ -18,7 +19,9 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
   }
 }
 
-export { DEEPSEEK_PRICES, estimateCostCny, formatCostCny } from '../pricing.ts'
+export {
+  DEEPSEEK_OFFICIAL_PROVIDER, DEEPSEEK_PRICES, estimateCostCny, formatCostCny,
+} from '../pricing.ts'
 export { SessionCost, totalCostCny, type SessionCostProps } from './SessionCost.tsx'
 export { selectTurnCost, type TurnCostEstimate } from './turn-cost.ts'
 export { TurnCostRow, type TurnCostRowProps } from './TurnCostRow.tsx'
@@ -41,11 +44,10 @@ export function apply(ctx: ClientContext): void {
   ctx.provide('deepseekPricing', { priceTier })
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'ui-token-cost: dictionaries')
   ctx.slots.inject(
-    'conversation.chat.turnTail',
+    'conversation.chat.turnMeta',
     () => ctx.slots.register({
-      name: 'conversation.chat.turnTail',
-      id: 'token-cost',
-      order: 1,
+      name: 'conversation.chat.turnMeta',
+      select: selectTurnCost,
       locale: NS,
     }, TurnCostRow),
   )

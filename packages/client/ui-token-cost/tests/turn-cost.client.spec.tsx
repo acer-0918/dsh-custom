@@ -68,6 +68,7 @@ const usage = (
   time = 10_000,
   over: Partial<Omit<TurnTailChatData['tokenUsage'][number], 'model' | 'time'>> = {},
 ): TurnTailChatData['tokenUsage'][number] => ({
+  provider: 'deepseek-official',
   model,
   time,
   inputTokens: 1000,
@@ -114,6 +115,13 @@ describe('selectTurnCost', () => {
     })
   })
 
+  it('does not apply official prices to the same model id from another provider', () => {
+    expect(selectTurnCost(owner(tailData([{
+      ...usage('deepseek-v4-pro'),
+      provider: 'proxy',
+    }])))).toEqual({ models: ['proxy/deepseek-v4-pro'], costCny: null })
+  })
+
   it('prices each model in a mixed-model turn at its own rate and time', () => {
     const peakTime = Date.UTC(2026, 0, 1, 2)
     const result = selectTurnCost(owner(tailData([
@@ -132,7 +140,7 @@ describe('TurnCostRow', () => {
   it('renders the label, cost, and the model the price came from', () => {
     const t = makeTranslate(zh)
     const data = tailData([usage('deepseek-v4-pro', 10_000, { inputTokens: 0, outputTokens: 400 })])
-    const view = render(<TurnCostRow {...owner(data)} t={t} />)
+    const view = render(<TurnCostRow matched={selectTurnCost(owner(data))!} t={t} />)
     expect(view.getByText('费用')).toBeTruthy()
     expect(view.getByText('¥0.0054')).toBeTruthy()
     expect(view.getByText('估算 · deepseek-v4-pro')).toBeTruthy()
@@ -140,19 +148,19 @@ describe('TurnCostRow', () => {
 
   it('renders an unpriced-model note instead of a wrong number', () => {
     const t = makeTranslate(zh)
-    const view = render(<TurnCostRow {...owner(tailData([usage('unknown-model')]))} t={t} />)
+    const view = render(
+      <TurnCostRow matched={selectTurnCost(owner(tailData([usage('unknown-model')])))!} t={t} />,
+    )
     expect(view.getByText('费用')).toBeTruthy()
     expect(view.getByText('未配置 unknown-model 价格')).toBeTruthy()
     expect(view.queryByText('估算 · unknown-model')).toBeNull()
   })
 
   it('renders nothing for a turn that billed no tokens', () => {
-    const t = makeTranslate(zh)
-    const view = render(<TurnCostRow {...owner(tailData([usage('deepseek-v4-pro', 10_000, {
+    expect(selectTurnCost(owner(tailData([usage('deepseek-v4-pro', 10_000, {
       inputTokens: 0,
       outputTokens: 0,
-    })]))} t={t} />)
-    expect(view.container.textContent).toBe('')
+    })])))).toBeNull()
   })
 })
 
@@ -161,13 +169,15 @@ describe('SessionCost', () => {
 
   it('sums models and tiers and renders through the injected row separator', () => {
     const byModel = {
-      'deepseek-v4-flash': {
-        offPeak: { ...zero, uncachedInputTokens: 1_000_000 },
-        peak: zero,
-      },
-      'deepseek-v4-pro': {
-        offPeak: zero,
-        peak: { ...zero, outputTokens: 1_000_000 },
+      'deepseek-official': {
+        'deepseek-v4-flash': {
+          offPeak: { ...zero, uncachedInputTokens: 1_000_000 },
+          peak: zero,
+        },
+        'deepseek-v4-pro': {
+          offPeak: zero,
+          peak: { ...zero, outputTokens: 1_000_000 },
+        },
       },
     }
     expect(totalCostCny(byModel)).toBeCloseTo(28.5, 12)
@@ -181,7 +191,9 @@ describe('SessionCost', () => {
 
   it('refuses a partial total when any billed model is unpriced', () => {
     const byModel = {
-      'unknown-model': { offPeak: { ...zero, outputTokens: 1 }, peak: zero },
+      'deepseek-official': {
+        'unknown-model': { offPeak: { ...zero, outputTokens: 1 }, peak: zero },
+      },
     }
     expect(totalCostCny(byModel)).toBeNull()
     const props = {
@@ -190,6 +202,14 @@ describe('SessionCost', () => {
       t: makeTranslate(zh),
     } as unknown as SessionCostProps
     expect(render(<SessionCost {...props} />).container.textContent).toBe('| 费用 未配置价格')
+  })
+
+  it('refuses official pricing for the same model id under another provider', () => {
+    expect(totalCostCny({
+      proxy: {
+        'deepseek-v4-pro': { offPeak: { ...zero, outputTokens: 1 }, peak: zero },
+      },
+    })).toBeNull()
   })
 })
 
@@ -215,7 +235,7 @@ describe('plugin registration', () => {
     ctx.slots.register({
       name: 'root',
       children: {
-        'conversation.chat.turnTail': { kind: 'list', scope: 'session' },
+        'conversation.chat.turnMeta': { kind: 'chain', scope: 'session' },
         'conversation.composer.stats': { kind: 'list', scope: 'session' },
       },
     } as never, () => null)
@@ -232,13 +252,13 @@ describe('plugin registration', () => {
     const fiber = ctx.plugin({ inject: [...inject], apply })
     await fiber.await()
     expect(ctx.deepseekPricing.priceTier(Date.UTC(2026, 0, 1, 2))).toBe('peak')
-    const [entry] = ctx.slots.entries('conversation.chat.turnTail')
+    const [entry] = ctx.slots.entries('conversation.chat.turnMeta')
     expect(entry).toBeDefined()
-    expect(entry?.options.id).toBe('token-cost')
+    expect(entry?.select).toBe(selectTurnCost)
     expect(ctx.slots.entries('conversation.composer.stats')[0]?.options.id).toBe('token-cost')
 
     await fiber.dispose()
-    expect(ctx.slots.entries('conversation.chat.turnTail')).toHaveLength(0)
+    expect(ctx.slots.entries('conversation.chat.turnMeta')).toHaveLength(0)
     expect(ctx.slots.entries('conversation.composer.stats')).toHaveLength(0)
   })
 })

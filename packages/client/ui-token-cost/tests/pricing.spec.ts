@@ -28,12 +28,12 @@ describe('priceTier', () => {
 
 describe('estimateCostCny', () => {
   it('prices both models at off-peak and peak rates', () => {
-    expect(estimateCostCny(usage({ inputTokens: 1_000_000 }), 'deepseek-v4-flash', beijing(8))).toBeCloseTo(1.5, 12)
-    expect(estimateCostCny(usage({ cacheReadTokens: 1_000_000 }), 'deepseek-v4-flash', beijing(8))).toBeCloseTo(0.05, 12)
-    expect(estimateCostCny(usage({ outputTokens: 1_000_000 }), 'deepseek-v4-flash', beijing(10))).toBeCloseTo(9, 12)
-    expect(estimateCostCny(usage({ inputTokens: 1_000_000 }), 'deepseek-v4-pro', beijing(8))).toBeCloseTo(4.5, 12)
-    expect(estimateCostCny(usage({ cacheReadTokens: 1_000_000 }), 'deepseek-v4-pro', beijing(8))).toBeCloseTo(0.15, 12)
-    expect(estimateCostCny(usage({ outputTokens: 1_000_000 }), 'deepseek-v4-pro', beijing(15))).toBeCloseTo(27, 12)
+    expect(estimateCostCny(usage({ inputTokens: 1_000_000 }), 'deepseek-official', 'deepseek-v4-flash', beijing(8))).toBeCloseTo(1.5, 12)
+    expect(estimateCostCny(usage({ cacheReadTokens: 1_000_000 }), 'deepseek-official', 'deepseek-v4-flash', beijing(8))).toBeCloseTo(0.05, 12)
+    expect(estimateCostCny(usage({ outputTokens: 1_000_000 }), 'deepseek-official', 'deepseek-v4-flash', beijing(10))).toBeCloseTo(9, 12)
+    expect(estimateCostCny(usage({ inputTokens: 1_000_000 }), 'deepseek-official', 'deepseek-v4-pro', beijing(8))).toBeCloseTo(4.5, 12)
+    expect(estimateCostCny(usage({ cacheReadTokens: 1_000_000 }), 'deepseek-official', 'deepseek-v4-pro', beijing(8))).toBeCloseTo(0.15, 12)
+    expect(estimateCostCny(usage({ outputTokens: 1_000_000 }), 'deepseek-official', 'deepseek-v4-pro', beijing(15))).toBeCloseTo(27, 12)
   })
 
   it('bills cache writes at the miss rate and sums disjoint buckets', () => {
@@ -42,13 +42,14 @@ describe('estimateCostCny', () => {
       cacheReadTokens: 2000,
       cacheWriteTokens: 3000,
       outputTokens: 4000,
-    }), 'deepseek-v4-flash', beijing(8))
+    }), 'deepseek-official', 'deepseek-v4-flash', beijing(8))
     expect(cost).toBeCloseTo((1000 * 1.5 + 2000 * 0.05 + 3000 * 1.5 + 4000 * 4.5) / 1_000_000, 12)
   })
 
   it('returns null for an unpriced model and zero for empty usage', () => {
-    expect(estimateCostCny(usage({ outputTokens: 1 }), 'unknown-model', beijing(8))).toBeNull()
-    expect(estimateCostCny(usage(), 'deepseek-v4-flash', beijing(8))).toBe(0)
+    expect(estimateCostCny(usage({ outputTokens: 1 }), 'deepseek-official', 'unknown-model', beijing(8))).toBeNull()
+    expect(estimateCostCny(usage(), 'deepseek-official', 'deepseek-v4-flash', beijing(8))).toBe(0)
+    expect(estimateCostCny(usage({ outputTokens: 1 }), 'proxy', 'deepseek-v4-flash', beijing(8))).toBeNull()
   })
 
   it('keeps off-peak at half of peak', () => {
@@ -63,8 +64,8 @@ describe('tieredCostCny', () => {
     expect(tieredCostCny({
       offPeak: usage({ inputTokens: 1_000_000 }),
       peak: usage({ outputTokens: 1_000_000 }),
-    }, 'deepseek-v4-flash')).toBeCloseTo(10.5, 12)
-    expect(tieredCostCny({ offPeak: zero, peak: zero }, 'unknown-model')).toBeNull()
+    }, 'deepseek-official', 'deepseek-v4-flash')).toBeCloseTo(10.5, 12)
+    expect(tieredCostCny({ offPeak: zero, peak: zero }, 'deepseek-official', 'unknown-model')).toBeNull()
   })
 })
 

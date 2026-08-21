@@ -3,7 +3,7 @@
  * turn-tail usage, apply the price table, and decide whether the row mounts.
  */
 import type { TurnTailChatData, TurnTailOwnerProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
-import { estimateCostCny } from '../pricing.ts'
+import { DEEPSEEK_OFFICIAL_PROVIDER, estimateCostCny } from '../pricing.ts'
 
 /** The derived cost for one completed turn; `costCny` is null when unpriced. */
 export interface TurnCostEstimate {
@@ -29,8 +29,11 @@ export function selectTurnCost(owner: TurnTailOwnerProps): TurnCostEstimate | nu
   for (const usage of data.tokenUsage) {
     const billed = usage.inputTokens + usage.outputTokens + usage.cacheReadTokens + usage.cacheWriteTokens
     if (billed === 0) continue
-    models.add(usage.model)
-    const cost = estimateCostCny(usage, usage.model, usage.time)
+    const label = usage.provider === DEEPSEEK_OFFICIAL_PROVIDER
+      ? usage.model
+      : `${usage.provider}/${usage.model}`
+    models.add(label)
+    const cost = estimateCostCny(usage, usage.provider, usage.model, usage.time)
     if (cost === null) unpriced = true
     else costCny += cost
   }

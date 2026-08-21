@@ -52,6 +52,8 @@ export interface RetryChatData {
 
 /** One finalized step's model, billing time, and disjoint provider token buckets. */
 export interface TurnTokenUsage {
+  /** Provider id that owns the model and billing schedule. */
+  readonly provider: string
   /** Model id that produced this step. */
   readonly model: string
   /** Final assistant event time used to select the applicable price tier. */

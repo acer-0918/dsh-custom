@@ -293,9 +293,11 @@ describe('ProducedFiles row', () => {
     }
   }
 
-  /** Build the owner whose Turn data yields these paths in order. */
-  const ownerFor = (paths: readonly string[], openFile: (path: string) => void): TurnTailOwnerProps =>
-    tailOwner(produced(...paths.map((path, i) => [i + 2, path] as const)), 100, openFile)
+  /** Build the selector-matched row props for these paths. */
+  const ownerFor = (
+    paths: readonly string[],
+    openFile: (path: string) => void,
+  ): Pick<ProducedFilesProps, 'matched' | 'openFile'> => ({ matched: paths, openFile })
 
   it('selects the largest prefix using the exact remainder width', () => {
     expect(fitProducedFiles(230, 8, [70, 60, 60], [55, 55, 55, 55])).toBe(2)
@@ -461,7 +463,7 @@ describe('plugin registration', () => {
     // The owning view's child declaration, stood up by a bench root entry.
     ctx.slots.register({
       name: 'root',
-      children: { 'conversation.chat.turnTail': { kind: 'list', scope: 'session' } },
+      children: { 'conversation.chat.turnTail': { kind: 'chain', scope: 'session' } },
     } as never, () => null)
     const hostDescription = { getSnapshot: () => undefined, subscribe: () => () => {} }
     ctx.provide('connection', {
@@ -478,6 +480,7 @@ describe('plugin registration', () => {
     await fiber.await()
     const [entry] = ctx.slots.entries('conversation.chat.turnTail')
     expect(entry).toBeDefined()
+    expect(entry?.select).toBe(selectProducedFiles)
     expect(entry?.inject?.()).toEqual({ isLoopback: false, hooks: { hostDescription } })
 
     // The prose face is live while the plugin is: a produced turn yields a

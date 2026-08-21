@@ -26,6 +26,9 @@ export interface ModelTierPrice {
 /** The two time tiers of DeepSeek's pricing schedule. */
 export type PriceTier = 'offPeak' | 'peak'
 
+/** Provider whose published schedule is represented by this module. */
+export const DEEPSEEK_OFFICIAL_PROVIDER = 'deepseek-official'
+
 /** Local DeepSeek prices in CNY per 1,000,000 tokens. */
 export const DEEPSEEK_PRICES: Readonly<Record<string, ModelTierPrice>> = {
   'deepseek-v4-flash': {
@@ -80,11 +83,18 @@ export function costForPrice(usage: TokenCostInput, price: ModelPrice): number {
 /**
  * Price one model usage sample at the tier active at its completion time.
  * @param usage - disjoint token buckets.
- * @param model - DeepSeek model id.
+ * @param provider - model-provider id.
+ * @param model - provider-owned model id.
  * @param timeMs - Unix epoch milliseconds selecting the tier.
  * @returns cost in CNY, or null when the model has no price entry.
  */
-export function estimateCostCny(usage: TokenCostInput, model: string, timeMs: number): number | null {
+export function estimateCostCny(
+  usage: TokenCostInput,
+  provider: string,
+  model: string,
+  timeMs: number,
+): number | null {
+  if (provider !== DEEPSEEK_OFFICIAL_PROVIDER) return null
   const prices = DEEPSEEK_PRICES[model]
   return prices === undefined ? null : costForPrice(usage, prices[priceTier(timeMs)])
 }
@@ -92,10 +102,12 @@ export function estimateCostCny(usage: TokenCostInput, model: string, timeMs: nu
 /**
  * Price one model's peak and off-peak aggregates at their respective rates.
  * @param usage - token buckets separated by tier.
- * @param model - DeepSeek model id.
+ * @param provider - model-provider id.
+ * @param model - provider-owned model id.
  * @returns cost in CNY, or null when the model has no price entry.
  */
-export function tieredCostCny(usage: TieredTokenUsage, model: string): number | null {
+export function tieredCostCny(usage: TieredTokenUsage, provider: string, model: string): number | null {
+  if (provider !== DEEPSEEK_OFFICIAL_PROVIDER) return null
   const prices = DEEPSEEK_PRICES[model]
   if (prices === undefined) return null
   return costForPrice(usage.offPeak, prices.offPeak) + costForPrice(usage.peak, prices.peak)

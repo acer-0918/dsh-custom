@@ -21,6 +21,7 @@ function finalize(
   session: Session,
   turn: number,
   step: number,
+  provider: string,
   model: string,
   usage: TokenUsage,
 ): void {
@@ -31,7 +32,7 @@ function finalize(
     message: createMessage({
       role: 'assistant',
       content: [],
-      source: { kind: 'model', provider: 'deepseek', model },
+      source: { kind: 'model', provider, model },
     }),
     usage,
   }, { surfaceOp: 'append', sourceEventSeqs: [] })
@@ -52,22 +53,31 @@ describe('deepseekCostUsage projection', () => {
 
   afterEach(() => { vi.useRealTimers() })
 
-  it('keeps model and price-tier buckets separate', async () => {
+  it('keeps provider, model, and price-tier buckets separate', async () => {
     const { ctx, session } = await harness()
-    finalize(session, 1, 1, 'deepseek-v4-flash', {
+    finalize(session, 1, 1, 'deepseek-official', 'deepseek-v4-flash', {
       inputTokens: 10, outputTokens: 2, cacheReadTokens: 1,
     })
     vi.setSystemTime(Date.UTC(2026, 0, 1, 2)) // 10:00 Beijing, peak.
-    finalize(session, 2, 1, 'deepseek-v4-pro', { inputTokens: 20, outputTokens: 5 })
+    finalize(session, 2, 1, 'deepseek-official', 'deepseek-v4-pro', { inputTokens: 20, outputTokens: 5 })
+    finalize(session, 3, 1, 'proxy', 'deepseek-v4-pro', { inputTokens: 7, outputTokens: 3 })
 
     expect(projected(ctx, session)).toEqual({
-      'deepseek-v4-flash': {
-        offPeak: { uncachedInputTokens: 10, outputTokens: 2, cacheReadTokens: 1, cacheWriteTokens: 0 },
-        peak: { uncachedInputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
+      'deepseek-official': {
+        'deepseek-v4-flash': {
+          offPeak: { uncachedInputTokens: 10, outputTokens: 2, cacheReadTokens: 1, cacheWriteTokens: 0 },
+          peak: { uncachedInputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
+        },
+        'deepseek-v4-pro': {
+          offPeak: { uncachedInputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
+          peak: { uncachedInputTokens: 20, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 },
+        },
       },
-      'deepseek-v4-pro': {
-        offPeak: { uncachedInputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
-        peak: { uncachedInputTokens: 20, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 },
+      proxy: {
+        'deepseek-v4-pro': {
+          offPeak: { uncachedInputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
+          peak: { uncachedInputTokens: 7, outputTokens: 3, cacheReadTokens: 0, cacheWriteTokens: 0 },
+        },
       },
     })
   })

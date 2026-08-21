@@ -3,11 +3,11 @@
 // never from the closing prose. Clicking one goes through the same openFile
 // the tool rows use — the Host's own opener, on the Host machine.
 
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { HostDescriptionSource } from '@deepseek-ai/dsh-client-connection/client'
 import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import type { TurnTailOwnerProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
-import { basename, producedForClosing } from './turn-deliverables.ts'
+import { basename } from './turn-deliverables.ts'
 import type { NS } from './locales.ts'
 import css from './ProducedFiles.module.css'
 
@@ -55,8 +55,10 @@ export interface ProducedFilesInjected {
   }
 }
 
-/** Owner turn/seq, the opener, locale, and injected Host capability. */
-export type ProducedFilesProps = TurnTailOwnerProps & PropsLocale<typeof NS> & InjectFace<ProducedFilesInjected>
+/** Matched paths plus the opener, locale, and injected Host capability. */
+export type ProducedFilesProps = Pick<TurnTailOwnerProps, 'openFile'> & {
+  matched: readonly string[]
+} & PropsLocale<typeof NS> & InjectFace<ProducedFilesInjected>
 
 function moreLabel(t: ProducedFilesProps['t'], count: number): string {
   return count === 1 ? t('produced.moreOne') : t('produced.more', { count: String(count) })
@@ -64,13 +66,12 @@ function moreLabel(t: ProducedFilesProps['t'], count: number): string {
 
 /**
  * Render one turn's produced files as openable chips.
- * @param props - owner turn/seq, the chat view's file opener, and the locale seat.
- * @returns The produced-files row, or null when the turn wrote nothing.
+ * @param props - selector-matched paths, the chat view's file opener, and the locale seat.
+ * @returns The produced-files row.
  */
 export function ProducedFiles({
-  turn, seq, openFile, isLoopback, useHostDescription, t,
+  matched: paths, openFile, isLoopback, useHostDescription, t,
 }: ProducedFilesProps) {
-  const paths = useMemo(() => producedForClosing(turn.data.get('deliverables'), seq), [turn, seq])
   const hostCanOpenPath = useHostDescription(description => description?.canOpenPath === true)
   const canOpenPath = isLoopback && hostCanOpenPath
   const limit = Math.min(paths.length, SHOWN_LIMIT)
@@ -106,8 +107,6 @@ export function ProducedFiles({
     }
     return () => { observer.disconnect() }
   }, [limit, paths, t])
-
-  if (paths.length === 0) return null
 
   const visibleCount = Math.min(shownCount, limit)
   const shown = paths.slice(0, visibleCount)

@@ -10,13 +10,13 @@ The Web chat surface exposes token counts but not their estimated DeepSeek cost.
 
 ## Decision
 
-`@deepseek-ai/dsh-client-ui-token-cost` owns both displays. It registers a per-turn row into `conversation.chat.turnTail`, the session total into `conversation.composer.stats`, and the durable projection that feeds the total. The installable `@deepseek-ai/dsh-deepseek-usage` bundle loads this package with the sidebar usage feature; removing the bundle removes both readouts and their projection. `ui-conversation` owns only the typed slots and their placement. The session contribution appears before the built-in trailing TTFT and generation-throughput group.
+`@deepseek-ai/dsh-client-ui-token-cost` owns both displays. It registers a selector-routed per-turn row into `conversation.chat.turnMeta`, the session total into `conversation.composer.stats`, and the durable projection that feeds the total. The independent metadata chain lets the cost row coexist with the produced-files entry in rc.8's restored `conversation.chat.turnTail` chain; both selectors decide before mounting. The installable `@deepseek-ai/dsh-deepseek-usage` bundle loads this package with the sidebar usage feature; removing the bundle removes both readouts and their projection. `ui-conversation` owns only the typed slots and their placement. The session contribution appears before the built-in trailing TTFT and generation-throughput group.
 
-The turn-tail data retains one finalized usage sample per step, including that message's model id and event time. `selectTurnCost` prices each sample independently, then sums it, so a multi-step turn can span models and DeepSeek price tiers without assigning all usage to its closing message. The session total uses this package's durable `deepseekCostUsage` projection, whose model-and-tier buckets preserve the same distinction across the log.
+The turn-tail data retains one finalized usage sample per step, including that message's provider id, model id, and event time. `selectTurnCost` prices each sample independently, then sums it, so a multi-step turn can span providers, models, and DeepSeek price tiers without assigning all usage to its closing message. The session total uses this package's durable `deepseekCostUsage` projection, whose provider/model/tier buckets preserve the same distinction across the log. Only the `deepseek-official` provider uses this package's schedule; another provider reusing a DeepSeek model id remains unpriced.
 
 The cordis-free `@deepseek-ai/dsh-client-ui-token-cost/pricing` subpath owns the local DeepSeek price table, Beijing peak/off-peak schedule, formula, and CNY formatter. The table is an external specification rather than deployment configuration and is updated in source when DeepSeek reprices. Cache reads use the hit price; uncached input and cache writes use the miss price; output includes reasoning and uses the output price.
 
-A zero-billing turn renders nothing. Any billed usage with no configured model price makes the containing turn or session show the no-price state; the UI never presents a priced subset as a complete total. The session projection cannot attribute an aborted usage chunk because that event does not carry a model id, so aborted usage remains in the generic token total but not the session cost.
+A zero-billing turn renders nothing. Any billed usage with no configured provider/model price makes the containing turn or session show the no-price state; the UI never presents a priced subset as a complete total. The session projection cannot attribute an aborted usage chunk because that event does not carry a provider or model id, so aborted usage remains in the generic token total but not the session cost.
 
 ## Alternatives considered
 
@@ -36,7 +36,7 @@ The prices and time bands are an external billing specification, not deployment-
 
 - Each completed billed turn shows its independently calculated CNY estimate and the models represented in it.
 - The composer shows one session total before average TTFT and generation throughput.
-- Switching models or crossing a price tier does not collapse distinct rates into one bucket.
+- Switching providers or models, or crossing a price tier, does not collapse distinct rates into one bucket.
 - Unknown prices fail closed to a no-price label instead of producing a partial amount.
 
 ## Testing

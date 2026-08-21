@@ -6,11 +6,13 @@ import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import type { TurnTailOwnerProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { formatCostCny } from '../pricing.ts'
 import type { NS } from './locales.ts'
-import { selectTurnCost } from './turn-cost.ts'
+import type { TurnCostEstimate } from './turn-cost.ts'
 import css from './TurnCostRow.module.css'
 
-/** Owner turn/seq/opener plus the locale seat; the row reads nothing else. */
-export type TurnCostRowProps = TurnTailOwnerProps & PropsLocale<typeof NS>
+/** Selector-matched estimate plus the locale seat. */
+export type TurnCostRowProps = Pick<TurnTailOwnerProps, never> & {
+  matched: TurnCostEstimate
+} & PropsLocale<typeof NS>
 
 /**
  * Render one turn's estimated cost with the model the price came from. An
@@ -19,9 +21,7 @@ export type TurnCostRowProps = TurnTailOwnerProps & PropsLocale<typeof NS>
  * @param props - owner turn/seq/opener and the locale seat.
  * @returns the cost row, or null when the turn billed nothing.
  */
-export function TurnCostRow({ turn, seq, openFile, t }: TurnCostRowProps) {
-  const matched = selectTurnCost({ turn, seq, openFile })
-  if (matched === null) return null
+export function TurnCostRow({ matched, t }: TurnCostRowProps) {
   const models = matched.models.join(', ')
   const value = matched.costCny === null
     ? t('cost.unpriced', { model: models })

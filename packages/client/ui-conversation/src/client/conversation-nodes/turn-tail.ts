@@ -138,6 +138,7 @@ function tailData(context: ConversationNodeContext<TurnTailState>): TurnTailChat
     }
     if (event.type === 'assistant/message' && event.data.usage !== undefined) {
       tokenUsage.push({
+        provider: event.data.message.source.provider,
         model: event.data.message.source.model,
         time: event.time,
         inputTokens: event.data.usage.inputTokens,

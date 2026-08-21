@@ -178,6 +178,8 @@ function makeHarness(init?: Partial<ConversationSnapshot>) {
     opts?.fallback ?? null) as unknown as React.ComponentProps<typeof CommandNodeView>['renderSlot']
   const renderTurnTailSlot = (() => null) as unknown as
     React.ComponentProps<typeof TurnTailNodeView>['renderSlot']
+  const renderTurnTailChain = (() => null) as unknown as
+    React.ComponentProps<typeof TurnTailNodeView>['renderSlotChain']
   const renderSlot = ((key: string, owner: object, opts?: {
     fallback?: React.ReactNode
     hookContext?: unknown
@@ -225,6 +227,7 @@ function makeHarness(init?: Partial<ConversationSnapshot>) {
           <TurnTailNodeView
             {...nodeProps<'turn-tail'>()}
             renderSlot={renderTurnTailSlot}
+            renderSlotChain={renderTurnTailChain}
             SessionProvider={props.SessionProvider}
           />
         )

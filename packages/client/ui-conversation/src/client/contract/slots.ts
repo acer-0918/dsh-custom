@@ -137,7 +137,13 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
      * owner and render nothing when their own derivation finds nothing, so
      * several features (produced files, token cost) stack without each other.
      */
-    'conversation.chat.turnTail': { kind: 'list'; scope: 'session'; owner: TurnTailOwnerProps }
+    'conversation.chat.turnTail': { kind: 'chain'; scope: 'session'; owner: TurnTailOwnerProps }
+    /**
+     * Compact metadata below one completed Turn. This is independent of the
+     * business-result tail so a cost row cannot displace produced files.
+     * Entries select before mounting and an all-declined chain is empty.
+     */
+    'conversation.chat.turnMeta': { kind: 'chain'; scope: 'session'; owner: TurnTailOwnerProps }
     /**
      * Action strip attached to one finalized assistant message, rendered
      * inside that message's IconActions row. The chat entry owns the render
